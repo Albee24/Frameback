@@ -16,27 +16,11 @@ By default, Frameback runs in **Direct Browser Mode**—there is no database, no
 
 ---
 
-## Option 1: Deploy to Firebase Static Hosting (Zero Backend)
+## Option 1: Utilize Firebase Hosted Site
 
-A ready-to-use `firebase.json` is included in the project root (`"public": "dist"`).
-
-### 1. Build the static frontend
-
-```bash
-npm install
-npm run build
 ```
 
-### 2. Deploy to Firebase Hosting
-
-```bash
-npm install -g firebase-tools
-firebase login
-firebase use --add   # select your Firebase project
-firebase deploy --only hosting
-```
-
-### 3. Enable CORS on Your Immich Reverse Proxy (Required for Static Hosting)
+### 1. Enable CORS on Your Immich Reverse Proxy (Required for Static Hosting)
 
 Because a static site on `https://<your-app>.web.app` lives on a different origin than your Immich server (`https://photos.yourdomain.com`), browsers require CORS headers on Immich so Frameback can send `x-api-key` and read your photos/videos for canvas export. Also make sure your Immich URL uses **HTTPS** (browsers block `http://` requests from HTTPS pages).
 
@@ -87,6 +71,8 @@ labels:
   - "traefik.http.middlewares.immich-cors.headers.accesscontrolallowheaders=Content-Type,x-api-key,Range"
   - "traefik.http.middlewares.immich-cors.headers.accesscontrolexposeheaders=Content-Length,Content-Range"
   - "traefik.http.routers.immich.middlewares=immich-cors"
+
+### 2. Browse to https://immich-frameback.web.app and enter your public url for your Immich instance along with an API key, then click Generate!
 ```
 
 ---
@@ -100,7 +86,7 @@ If you want to keep everything on your own machine or connect to a plain HTTP LA
 - **Prerequisites:** Node.js 20+ (Node.js 22+ recommended) and `npm`
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/Albee24/Frameback.git
 cd frameback
 npm install
 ```
