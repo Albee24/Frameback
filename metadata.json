@@ -1,0 +1,6 @@
+{
+  "name": "Frameback",
+  "description": "Transform your live Immich photo library into an animated year-in-review story deck and exportable 9:16 recap cards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
