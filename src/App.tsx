@@ -9,6 +9,8 @@ import {StoryDeckView} from '@/src/components/StoryDeckView';
 import {TopBar} from '@/src/components/TopBar';
 import {TopPhotosCurator} from '@/src/components/TopPhotosCurator';
 import {
+  ImmichConnectError,
+  checkProxyAvailable,
   connectToImmich,
   disconnectFromImmich,
   syncImmichLibrary,
@@ -19,6 +21,7 @@ import {computeRecap} from '@/src/lib/recapAnalytics';
 import {PRESET_THEMES, applyThemeVariables} from '@/src/lib/themes';
 import type {
   AppSection,
+  ConnectionMode,
   ConnectionSession,
   ImmichAssetRaw,
   ImmichHighlightSignals,
@@ -93,12 +96,18 @@ export default function App() {
   const [customDates, setCustomDates] = useState<{start?: string; end?: string}>({});
 
   const [isBusy, setIsBusy] = useState(false);
+  const [proxyAvailable, setProxyAvailable] = useState(false);
   const [syncProgress, setSyncProgress] = useState<SyncProgress | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorIsCors, setErrorIsCors] = useState(false);
 
   useEffect(() => {
     applyThemeVariables(theme);
   }, [theme]);
+
+  useEffect(() => {
+    void checkProxyAvailable().then(setProxyAvailable);
+  }, []);
 
   const runSyncWithSession = async (
     activeSession: ConnectionSession,
@@ -154,6 +163,7 @@ export default function App() {
   const handleConnect = async (params: {
     serverUrl: string;
     apiKey: string;
+    mode: ConnectionMode;
     timeframe: TimeframePreset;
     customStart: string;
     customEnd: string;
@@ -162,10 +172,11 @@ export default function App() {
   }) => {
     setIsBusy(true);
     setErrorMessage(null);
+    setErrorIsCors(false);
     setSyncProgress({fetched: 0, totalEstimate: null, phase: 'people'});
 
     try {
-      const nextSession = await connectToImmich(params.serverUrl, params.apiKey);
+      const nextSession = await connectToImmich(params.serverUrl, params.apiKey, params.mode);
       setSession(nextSession);
       await runSyncWithSession(
         nextSession,
@@ -177,6 +188,7 @@ export default function App() {
       );
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Unable to connect to Immich.');
+      setErrorIsCors(err instanceof ImmichConnectError && err.isCorsOrNetwork);
       if (!recap) {
         setSession(null);
       }
@@ -449,8 +461,10 @@ export default function App() {
               theme={theme}
               onChangeTheme={setTheme}
               isBusy={isBusy}
+              proxyAvailable={proxyAvailable}
               syncProgress={syncProgress}
               errorMessage={errorMessage}
+              errorIsCors={errorIsCors}
               onOpenPrivacy={openPreConnectPrivacy}
               onSubmitConnect={handleConnect}
             />

@@ -1,19 +1,22 @@
 import {useState, type FormEvent} from 'react';
-import {ArrowRight, Eye, EyeOff, Film, KeyRound, Loader2, Lock, Server, Smartphone} from 'lucide-react';
+import {ArrowRight, Eye, EyeOff, Film, Globe, KeyRound, Loader2, Lock, Server, Smartphone} from 'lucide-react';
 import {ThemeSwitcher} from '@/src/components/ThemeSwitcher';
 import type {SyncProgress} from '@/src/lib/immichClient';
-import type {RecapTheme, TimeframePreset} from '@/src/types/immich';
+import type {ConnectionMode, RecapTheme, TimeframePreset} from '@/src/types/immich';
 
 interface ConnectionScreenProps {
   theme: RecapTheme;
   onChangeTheme: (theme: RecapTheme) => void;
   isBusy: boolean;
+  proxyAvailable: boolean;
   syncProgress: SyncProgress | null;
   errorMessage: string | null;
+  errorIsCors?: boolean;
   onOpenPrivacy?: () => void;
   onSubmitConnect: (params: {
     serverUrl: string;
     apiKey: string;
+    mode: ConnectionMode;
     timeframe: TimeframePreset;
     customStart: string;
     customEnd: string;
@@ -34,14 +37,17 @@ export function ConnectionScreen({
   theme,
   onChangeTheme,
   isBusy,
+  proxyAvailable,
   syncProgress,
   errorMessage,
+  errorIsCors = false,
   onOpenPrivacy,
   onSubmitConnect,
 }: ConnectionScreenProps) {
   const [serverUrl, setServerUrl] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [showKey, setShowKey] = useState(false);
+  const [mode, setMode] = useState<ConnectionMode>('direct');
   const [timeframe, setTimeframe] = useState<TimeframePreset>('2026');
   const [customStart, setCustomStart] = useState('2026-01-01');
   const [customEnd, setCustomEnd] = useState('2026-12-31');
@@ -53,6 +59,7 @@ export function ConnectionScreen({
     await onSubmitConnect({
       serverUrl,
       apiKey,
+      mode: proxyAvailable ? mode : 'direct',
       timeframe,
       customStart,
       customEnd,
@@ -105,6 +112,14 @@ export function ConnectionScreen({
                     className="w-full rounded-xl border border-[var(--fb-border)] bg-[var(--fb-bg)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--fb-text)] placeholder:text-[var(--fb-muted)]/60 focus:border-[var(--fb-accent)] focus:outline-none disabled:opacity-60"
                   />
                 </div>
+                {!proxyAvailable ? (
+                  <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-[var(--fb-muted)]">
+                    <Globe className="h-3 w-3 shrink-0 text-[var(--fb-accent)]" />
+                    <span>
+                      Direct browser connection (zero server relay). Requires CORS enabled on your Immich reverse proxy.
+                    </span>
+                  </p>
+                ) : null}
               </div>
 
               <div>
@@ -259,6 +274,45 @@ export function ConnectionScreen({
                 </button>
               </div>
 
+              {proxyAvailable ? (
+                <div>
+                  <span className="mb-1.5 block text-xs font-semibold text-[var(--fb-text)]">
+                    Connection Mode
+                  </span>
+                  <div className="flex items-center gap-1.5 rounded-xl bg-[var(--fb-surface-alt)] p-1">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => setMode('direct')}
+                      className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        mode === 'direct'
+                          ? 'bg-[var(--fb-surface)] text-[var(--fb-text)] shadow-sm'
+                          : 'text-[var(--fb-muted)] hover:text-[var(--fb-text)]'
+                      }`}
+                    >
+                      Direct Browser
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => setMode('proxy')}
+                      className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        mode === 'proxy'
+                          ? 'bg-[var(--fb-surface)] text-[var(--fb-text)] shadow-sm'
+                          : 'text-[var(--fb-muted)] hover:text-[var(--fb-text)]'
+                      }`}
+                    >
+                      Local Proxy
+                    </button>
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-[var(--fb-muted)]">
+                    {mode === 'direct'
+                      ? 'Browser connects straight to Immich with no server middleman (requires CORS headers).'
+                      : 'Routes requests through the local Node proxy—works even if Immich has no CORS headers.'}
+                  </p>
+                </div>
+              ) : null}
+
               {errorMessage ? (
                 <div
                   role="alert"
@@ -268,6 +322,41 @@ export function ConnectionScreen({
                     Connection error:{' '}
                   </strong>
                   <span className="text-[var(--fb-text)]">{errorMessage}</span>
+                  {errorIsCors ? (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-3">
+                      {proxyAvailable && mode === 'direct' ? (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => {
+                            setMode('proxy');
+                            void onSubmitConnect({
+                              serverUrl,
+                              apiKey,
+                              mode: 'proxy',
+                              timeframe,
+                              customStart,
+                              customEnd,
+                              includeVideos,
+                              excludeScreenshots,
+                            });
+                          }}
+                          className="rounded-lg border border-[var(--fb-accent)]/50 bg-[var(--fb-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--fb-accent)] hover:bg-[var(--fb-surface-alt)] cursor-pointer"
+                        >
+                          Switch to Local Proxy &amp; Retry
+                        </button>
+                      ) : null}
+                      {onOpenPrivacy ? (
+                        <button
+                          type="button"
+                          onClick={onOpenPrivacy}
+                          className="text-[11px] font-semibold text-[var(--fb-accent)] hover:underline cursor-pointer"
+                        >
+                          View CORS &amp; proxy setup →
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
 
@@ -446,9 +535,9 @@ export function ConnectionScreen({
               <span>Direct &amp; Ephemeral Connection</span>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-[var(--fb-muted)]">
-              Your API key is held strictly in ephemeral server memory for your active session and is never written
-              to browser storage. Reach your Immich server via a public HTTPS domain, reverse proxy, or Cloudflare
-              Tunnel / Tailscale Funnel.
+              By default, Frameback connects straight from your browser to your Immich server—no backend
+              database, no account logins, and zero browser persistence. Your API key and photo previews stay
+              strictly in volatile tab memory and clear on Disconnect.
             </p>
           </div>
           {onOpenPrivacy ? (

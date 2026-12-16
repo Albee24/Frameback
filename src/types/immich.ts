@@ -302,8 +302,11 @@ export interface RecapData {
 
 export type TimeframePreset = '2026' | '2025' | '2024' | 'all' | 'custom';
 
+export type ConnectionMode = 'direct' | 'proxy';
+
 export interface ConnectionSession {
   sessionToken: string;
+  mode: ConnectionMode;
   userName: string;
   serverLabel: string;
   serverVersion: string;

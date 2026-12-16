@@ -13,6 +13,7 @@ const __dirname = path.dirname(__filename);
 const PORT = 3000;
 const SESSION_TTL_MS = 1000 * 60 * 60 * 6;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ALLOW_PRIVATE_IMMICH = process.env.ALLOW_PRIVATE_IMMICH === 'true';
 
 interface ImmichSession {
   serverUrl: string;
@@ -84,34 +85,40 @@ async function validateImmichServerUrl(rawUrl: string): Promise<{ok: true; baseU
   }
 
   const hostname = parsed.hostname.toLowerCase();
-  if (!hostname || hostname === 'localhost' || hostname.endsWith('.local')) {
-    return {
-      ok: false,
-      error:
-        'Localhost and .local addresses cannot be reached from this hosted preview. Use a public HTTPS domain, reverse proxy, or Cloudflare/Tailscale Funnel URL.',
-    };
+  if (!hostname) {
+    return {ok: false, error: 'Invalid server URL hostname.'};
   }
 
-  if (net.isIP(hostname)) {
-    if (isPrivateOrBlockedIp(hostname)) {
+  if (!ALLOW_PRIVATE_IMMICH) {
+    if (hostname === 'localhost' || hostname.endsWith('.local')) {
       return {
         ok: false,
         error:
-          'Private or loopback IP addresses cannot be reached from this hosted preview. Use a public HTTPS URL (e.g., via reverse proxy or Cloudflare Tunnel).',
+          'Localhost and .local addresses cannot be reached from this hosted preview. Use a public HTTPS domain, reverse proxy, or Cloudflare/Tailscale Funnel URL.',
       };
     }
-  } else {
-    try {
-      const addresses = await dns.lookup(hostname, {all: true});
-      if (!addresses.length || addresses.some((entry) => isPrivateOrBlockedIp(entry.address))) {
+
+    if (net.isIP(hostname)) {
+      if (isPrivateOrBlockedIp(hostname)) {
         return {
           ok: false,
           error:
-            'This hostname resolves to a private or unreachable network address. Point it to a publicly reachable HTTPS reverse proxy or tunnel.',
+            'Private or loopback IP addresses cannot be reached from this hosted preview. Use a public HTTPS URL (e.g., via reverse proxy or Cloudflare Tunnel).',
         };
       }
-    } catch {
-      return {ok: false, error: `Could not resolve hostname "${hostname}". Double-check your Immich domain name.`};
+    } else {
+      try {
+        const addresses = await dns.lookup(hostname, {all: true});
+        if (!addresses.length || addresses.some((entry) => isPrivateOrBlockedIp(entry.address))) {
+          return {
+            ok: false,
+            error:
+              'This hostname resolves to a private or unreachable network address. Point it to a publicly reachable HTTPS reverse proxy or tunnel.',
+          };
+        }
+      } catch {
+        return {ok: false, error: `Could not resolve hostname "${hostname}". Double-check your Immich domain name.`};
+      }
     }
   }
 
@@ -162,6 +169,10 @@ async function createServer() {
   const app = express();
   app.set('trust proxy', 1);
   app.use(express.json({limit: '1mb'}));
+
+  app.get('/api/immich/health', (_req: Request, res: Response) => {
+    res.json({ok: true});
+  });
 
   app.post('/api/immich/connect', async (req: Request, res: Response) => {
     const serverUrlInput = typeof req.body?.serverUrl === 'string' ? req.body.serverUrl : '';

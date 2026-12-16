@@ -25,26 +25,26 @@ const DATA_MATRIX: {
 }[] = [
   {
     category: 'Immich URL & API Key',
-    networkPath: 'Browser → Frameback Server (HTTPS once at connect)',
-    serverStorage: 'Volatile RAM Map only (6h TTL or cleared on Disconnect)',
-    browserStorage: 'Never stored (only an opaque session token in React state)',
+    networkPath: 'Direct Mode: sent from browser directly to your Immich server (HTTPS + x-api-key)',
+    serverStorage: 'None in Direct Mode (or volatile 6h RAM Map in optional Local Proxy mode)',
+    browserStorage: 'Never written to localStorage or cookies (volatile JS tab memory only)',
   },
   {
     category: 'Photo & Video Metadata (EXIF, People, GPS)',
-    networkPath: 'Immich → Frameback Proxy → Browser (pass-through JSON)',
-    serverStorage: 'None (streamed directly, never logged or saved)',
+    networkPath: 'Your Immich Server → Your Browser (JSON over HTTPS)',
+    serverStorage: 'None',
     browserStorage: 'Tab memory only while open; cleared on reload or Disconnect',
   },
   {
     category: 'Thumbnails, Previews & Person Crops',
-    networkPath: 'Immich → Frameback Proxy → Browser (thumbnail/preview only)',
-    serverStorage: 'None (proxied in-memory per request)',
+    networkPath: 'Your Immich Server → Your Browser (thumbnail/preview JPEGs only)',
+    serverStorage: 'None',
     browserStorage: 'Volatile Blob URL cache (max 360 images), revoked on Disconnect',
   },
   {
     category: 'Video Playback Streams',
-    networkPath: 'Immich → Frameback Proxy → Browser (HTTP Range stream)',
-    serverStorage: 'None (piped stream, never written to disk)',
+    networkPath: 'Your Immich Server → Your Browser (on-demand playback fetch)',
+    serverStorage: 'None',
     browserStorage: 'Volatile Blob URL cache (max 16 clips), revoked on Disconnect',
   },
   {
@@ -82,71 +82,62 @@ export function PrivacyPage({isConnected, onBack}: PrivacyPageProps) {
           How Frameback Works &amp; Where Your Traffic Goes
         </h1>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-[var(--fb-muted)]">
-          Frameback is a stateless viewer and recap generator for your self-hosted Immich server.
-          It has no database, no user accounts, no third-party analytics, and no AI uploads—your
-          library stays strictly between your Immich instance, our pass-through HTTPS proxy, and
-          your browser tab.
+          Frameback runs as a pure client-side web app with no database, no user accounts, no
+          third-party analytics, and no AI uploads. In Direct Browser mode, your browser talks
+          straight to your Immich server—nothing relays through a third-party backend.
         </p>
       </section>
 
-      {/* Live 3-Hop Traffic Diagram */}
+      {/* Live 2-Hop Direct Traffic Diagram */}
       <section className="rounded-2xl border border-[var(--fb-border)] bg-[var(--fb-surface)] p-6 sm:p-7">
         <div className="flex items-center gap-2 text-sm font-semibold text-[var(--fb-text)]">
           <Globe className="h-4 w-4 text-[var(--fb-accent)]" />
-          <h2>Exact Online Traffic Path</h2>
+          <h2>Direct Browser Traffic Path (Static Hosting &amp; Default Mode)</h2>
         </div>
         <p className="mt-1.5 text-xs text-[var(--fb-muted)]">
-          Because browsers block direct cross-origin requests carrying private API keys to
-          self-hosted servers (CORS), Frameback routes requests through a lightweight Express proxy
-          running alongside this web app:
+          Static hosts (like Firebase Hosting) only serve the HTML/JS bundle once. After the page
+          loads, all Immich traffic goes directly between your browser tab and your Immich server:
         </p>
 
         <div className="mt-6 grid grid-cols-1 items-stretch gap-4 md:grid-cols-5">
-          <div className="rounded-xl border border-[var(--fb-border)] bg-[var(--fb-surface-alt)] p-4 md:col-span-1">
+          <div className="rounded-xl border border-[var(--fb-accent)]/40 bg-[var(--fb-surface-alt)] p-4 md:col-span-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-[var(--fb-accent)]">
               <Cpu className="h-4 w-4" />
-              <span>1. Your Browser</span>
+              <span>1. Your Browser Tab</span>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-[var(--fb-muted)]">
-              Computes all stats, rankings, screenshot filtering, shooter types, SVG maps, and PNG/video
-              exports locally in JavaScript.
+              Holds your API key in volatile JS memory only. Computes all rankings, screenshot
+              filtering, shooter types, SVG maps, and 9:16 PNG/WebM exports completely on-device.
             </p>
           </div>
 
           <div className="flex flex-col items-center justify-center gap-1 py-1 text-center text-[11px] text-[var(--fb-muted)]">
-            <span className="font-mono-num text-[var(--fb-text)]">HTTPS + Bearer Token</span>
+            <span className="font-mono-num text-[var(--fb-text)]">Direct HTTPS + x-api-key</span>
             <ArrowRight className="h-4 w-4 rotate-90 text-[var(--fb-accent)] md:rotate-0" />
-            <span>Same-origin `/api/immich/*`</span>
+            <span>Zero middleman server</span>
           </div>
 
-          <div className="rounded-xl border border-[var(--fb-accent)]/40 bg-[var(--fb-surface-alt)] p-4 md:col-span-1">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--fb-accent)]">
-              <Server className="h-4 w-4" />
-              <span>2. Frameback Proxy</span>
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-[var(--fb-muted)]">
-              Stateless Express relay. Holds your API key in volatile server RAM only, attaches{' '}
-              <code className="font-mono-num text-[var(--fb-text)]">x-api-key</code>, and streams
-              responses directly back without saving to disk.
-            </p>
-          </div>
-
-          <div className="flex flex-col items-center justify-center gap-1 py-1 text-center text-[11px] text-[var(--fb-muted)]">
-            <span className="font-mono-num text-[var(--fb-text)]">HTTPS + x-api-key</span>
-            <ArrowRight className="h-4 w-4 rotate-90 text-[var(--fb-accent)] md:rotate-0" />
-            <span>Direct to your domain</span>
-          </div>
-
-          <div className="rounded-xl border border-[var(--fb-border)] bg-[var(--fb-surface-alt)] p-4 md:col-span-1">
+          <div className="rounded-xl border border-[var(--fb-border)] bg-[var(--fb-surface-alt)] p-4 md:col-span-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-[var(--fb-accent)]">
               <Lock className="h-4 w-4" />
-              <span>3. Your Immich</span>
+              <span>2. Your Immich Server</span>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-[var(--fb-muted)]">
-              Responds with search metadata, thumbnail/preview JPEGs, person crops, and video
-              playback streams directly from your server.
+              Responds directly with search metadata, thumbnail/preview JPEGs, person crops, and
+              video streams. Requires CORS headers when accessed from another domain.
             </p>
           </div>
+        </div>
+
+        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[var(--fb-border)] bg-[var(--fb-surface-alt)]/60 p-3.5 text-xs text-[var(--fb-muted)]">
+          <Server className="mt-0.5 h-4 w-4 shrink-0 text-[var(--fb-accent)]" />
+          <p className="leading-relaxed">
+            <strong className="text-[var(--fb-text)]">Optional Local Proxy mode:</strong> If you
+            clone and run Frameback locally via <code className="font-mono-num">npm run dev</code>,
+            you can switch to <em>Local Proxy</em> on the connect screen so your local Node process
+            relays requests to <code className="font-mono-num">http://localhost</code> or LAN IPs
+            without configuring CORS on Immich.
+          </p>
         </div>
       </section>
 
@@ -155,16 +146,15 @@ export function PrivacyPage({isConnected, onBack}: PrivacyPageProps) {
         <div className="rounded-2xl border border-[var(--fb-border)] bg-[var(--fb-surface)] p-6">
           <div className="flex items-center gap-2.5 text-sm font-semibold text-[var(--fb-text)]">
             <KeyRound className="h-4 w-4 text-[var(--fb-accent)]" />
-            <h3>API Key Handling &amp; Session Expiry</h3>
+            <h3>API Key Handling &amp; Volatility</h3>
           </div>
           <p className="mt-2.5 text-xs leading-relaxed text-[var(--fb-muted)]">
-            When you click Generate Recap, your API key is verified against{' '}
-            <code className="font-mono-num text-[var(--fb-text)]">/api/users/me</code> and stored in
-            an in-memory Node.js <code className="font-mono-num text-[var(--fb-text)]">Map</code>{' '}
-            keyed by a random 256-bit session token. Your key is never sent back to the browser,
-            never written to <code className="font-mono-num text-[var(--fb-text)]">localStorage</code>{' '}
-            or cookies, and automatically expires after 6 hours of inactivity—or the instant you
-            click <strong>Disconnect</strong>.
+            In Direct mode, your Immich URL and API key live strictly inside an in-memory JavaScript{' '}
+            <code className="font-mono-num text-[var(--fb-text)]">Map</code> in the current browser
+            tab—never written to <code className="font-mono-num text-[var(--fb-text)]">localStorage</code>,
+            <code className="font-mono-num text-[var(--fb-text)]">sessionStorage</code>, IndexedDB,
+            or cookies. Refreshing the tab or clicking <strong>Disconnect</strong> wipes it from
+            memory.
           </p>
         </div>
 
@@ -178,9 +168,9 @@ export function PrivacyPage({isConnected, onBack}: PrivacyPageProps) {
             <code className="font-mono-num text-[var(--fb-text)]">thumbnail</code> and{' '}
             <code className="font-mono-num text-[var(--fb-text)]">preview</code> sizes—your
             full-resolution originals and RAW/HEIC files are never downloaded. Videos only stream
-            on demand when played or exported to a Supercut. All fetched media is held in a bounded
-            in-memory <code className="font-mono-num text-[var(--fb-text)]">Blob</code> cache in your
-            tab and immediately revoked when you disconnect or close the window.
+            when played or exported to a Supercut. All fetched media is held in a bounded in-memory{' '}
+            <code className="font-mono-num text-[var(--fb-text)]">Blob</code> cache in your tab
+            and immediately revoked on disconnect.
           </p>
         </div>
 
@@ -210,6 +200,47 @@ export function PrivacyPage({isConnected, onBack}: PrivacyPageProps) {
             <code className="font-mono-num text-[var(--fb-text)]">MediaRecorder</code>. Exported
             files go directly to your Downloads folder and are never uploaded anywhere.
           </p>
+        </div>
+      </section>
+
+      {/* CORS Setup Guide for Direct Mode */}
+      <section className="rounded-2xl border border-[var(--fb-border)] bg-[var(--fb-surface)] p-6">
+        <div className="flex items-center gap-2.5 text-sm font-semibold text-[var(--fb-text)]">
+          <Globe className="h-4 w-4 text-[var(--fb-accent)]" />
+          <h2>Enabling CORS on Immich for Direct Browser Mode</h2>
+        </div>
+        <p className="mt-2 text-xs leading-relaxed text-[var(--fb-muted)]">
+          If you access Frameback from a static host (such as Firebase Hosting) rather than
+          Immich&apos;s own domain, your Immich reverse proxy needs to allow cross-origin{' '}
+          <code className="font-mono-num text-[var(--fb-text)]">GET</code>,{' '}
+          <code className="font-mono-num text-[var(--fb-text)]">POST</code>, and{' '}
+          <code className="font-mono-num text-[var(--fb-text)]">OPTIONS</code> requests with the{' '}
+          <code className="font-mono-num text-[var(--fb-text)]">x-api-key</code> header. Example
+          headers for Nginx or Caddy (replace <code className="font-mono-num">*</code> with your
+          Frameback URL if you want strict origin locking):
+        </p>
+
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="rounded-xl border border-[var(--fb-border)] bg-[var(--fb-surface-alt)] p-4">
+            <p className="mb-2 text-xs font-semibold text-[var(--fb-text)]">Nginx Reverse Proxy</p>
+            <pre className="font-mono-num overflow-x-auto text-[11px] leading-relaxed text-[var(--fb-muted)]">{`add_header Access-Control-Allow-Origin "*" always;
+add_header Access-Control-Allow-Methods "GET, POST, OPTIONS" always;
+add_header Access-Control-Allow-Headers "Content-Type, x-api-key, Range" always;
+if ($request_method = OPTIONS) {
+  return 204;
+}`}</pre>
+          </div>
+          <div className="rounded-xl border border-[var(--fb-border)] bg-[var(--fb-surface-alt)] p-4">
+            <p className="mb-2 text-xs font-semibold text-[var(--fb-text)]">Caddyfile</p>
+            <pre className="font-mono-num overflow-x-auto text-[11px] leading-relaxed text-[var(--fb-muted)]">{`@cors_preflight method OPTIONS
+handle @cors_preflight {
+  header Access-Control-Allow-Origin "*"
+  header Access-Control-Allow-Methods "GET, POST, OPTIONS"
+  header Access-Control-Allow-Headers "Content-Type, x-api-key, Range"
+  respond "" 204
+}
+header Access-Control-Allow-Origin "*"`}</pre>
+          </div>
         </div>
       </section>
 
@@ -249,7 +280,7 @@ export function PrivacyPage({isConnected, onBack}: PrivacyPageProps) {
         </div>
       </section>
 
-      {/* Recommended Permissions & Network Guardrails */}
+      {/* Recommended Permissions */}
       <section className="rounded-2xl border border-[var(--fb-border)] bg-[var(--fb-surface)] p-6">
         <div className="flex items-center gap-2.5 text-sm font-semibold text-[var(--fb-text)]">
           <ShieldCheck className="h-4 w-4 text-[var(--fb-accent)]" />
@@ -286,14 +317,6 @@ export function PrivacyPage({isConnected, onBack}: PrivacyPageProps) {
             </p>
           </div>
         </div>
-        <p className="mt-4 text-[11px] leading-relaxed text-[var(--fb-muted)]">
-          For security, the hosted proxy blocks <code className="font-mono-num">localhost</code>,{' '}
-          <code className="font-mono-num">.local</code>, and private/loopback IP ranges (such as{' '}
-          <code className="font-mono-num">192.168.x.x</code> or{' '}
-          <code className="font-mono-num">10.x.x.x</code>). Connect using a public HTTPS reverse
-          proxy, Cloudflare Tunnel, or Tailscale Funnel, and revoke the temporary API key anytime in
-          Immich when you&apos;re done.
-        </p>
       </section>
     </div>
   );
