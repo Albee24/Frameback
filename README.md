@@ -18,11 +18,10 @@ By default, Frameback runs in **Direct Browser Mode**—there is no database, no
 
 ## Option 1: Utilize Firebase Hosted Site
 
+### 1. Enable CORS on Your Immich Reverse Proxy (Required for Static Hosting)
 ```
 
-### 1. Enable CORS on Your Immich Reverse Proxy (Required for Static Hosting)
-
-Because a static site on `https://<your-app>.web.app` lives on a different origin than your Immich server (`https://photos.yourdomain.com`), browsers require CORS headers on Immich so Frameback can send `x-api-key` and read your photos/videos for canvas export. Also make sure your Immich URL uses **HTTPS** (browsers block `http://` requests from HTTPS pages).
+Because a static site on `https://<your-app>.web.app` lives on a different origin than your Immich server (`https://photos.yourdomain.com`), browsers require CORS headers on Immich so Frameback can send `x-api-key` and read your photo/videos for canvas export. Also make sure your Immich URL uses **HTTPS** (browsers block `http://` requests from HTTPS pages).
 
 Replace `*` with `https://<your-project>.web.app` if you want to restrict access strictly to your deployed site.
 
