@@ -72,9 +72,8 @@ labels:
   - "traefik.http.middlewares.immich-cors.headers.accesscontrolexposeheaders=Content-Length,Content-Range"
   - "traefik.http.routers.immich.middlewares=immich-cors"
 
-### 2. Browse to https://immich-frameback.web.app and enter your public url for your Immich instance along with an API key, then click Generate!
 ```
-
+### 2. Browse to https://immich-frameback.web.app and enter your public url for your Immich instance along with an API key, then click Generate!
 ---
 
 ## Option 2: Run Locally (`git clone` + `npm run dev`)
